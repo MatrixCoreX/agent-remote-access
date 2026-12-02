@@ -18,6 +18,33 @@ LINK = Path('/etc/nginx/sites-enabled/agent-remote-access.conf')
 UNIT = 'agent-remote-access-relay.service'
 WEBROOT = Path('/var/www/agent-remote-access-acme')
 KEY_PREFIX = b'\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20'
+OFFLINE_PAGE = '''<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>远程访问未开启</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
+    main { margin: 1.25rem; padding: clamp(1.25rem, 5vw, 2.5rem); max-width: 32rem;
+      border: 1px solid GrayText; border-radius: 1rem; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    p { line-height: 1.65; }
+    a { display: inline-block; margin-top: .5rem; padding: .55rem .95rem;
+      border: 1px solid currentColor; border-radius: .5rem; color: LinkText; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>远程访问未开启</h1>
+    <p>请在要访问的设备上打开本地控制台，进入<strong>首页 → 远程访问</strong>，开启后刷新本页。如果已经开启，请确认设备在线。</p>
+    <p lang="en">Turn on Remote Access in the local console of the device, then reload this page. If Remote Access is already on, check that the device is online.</p>
+    <a href="/">刷新页面 <span lang="en">/ Reload</span></a>
+  </main>
+</body>
+</html>
+'''
 
 
 def host_name(value):
@@ -99,19 +126,7 @@ def nginx_config(domain, forward, tls):
 '''
     if not tls:
         return http
-    return http + f'''server {{
-    listen 443 ssl;
-    server_name {domain};
-    ssl_certificate /etc/letsencrypt/live/{domain}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/{domain}/privkey.pem;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    client_max_body_size 512m;
-    access_log off;
-    location = /v1/internal {{ return 404; }}
-    location ^~ /v1/internal/ {{ return 404; }}
-    location ^~ /v1/auth/channel/ {{ return 404; }}
-    location / {{
-        proxy_pass http://127.0.0.1:{forward};
+    proxy = f'''        proxy_pass http://127.0.0.1:{forward};
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_set_header Host $host;
@@ -123,8 +138,33 @@ def nginx_config(domain, forward, tls):
         proxy_buffering off;
         proxy_request_buffering off;
         proxy_read_timeout 600s;
-        proxy_intercept_errors on;
+        proxy_intercept_errors on;'''
+    return http + f'''server {{
+    listen 443 ssl;
+    server_name {domain};
+    ssl_certificate /etc/letsencrypt/live/{domain}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{domain}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 512m;
+    access_log off;
+    location = /v1/internal {{ return 404; }}
+    location ^~ /v1/internal/ {{ return 404; }}
+    location ^~ /v1/auth/channel/ {{ return 404; }}
+    location = / {{
+{proxy}
+        error_page 502 504 = @device_offline_page;
+    }}
+    location / {{
+{proxy}
         error_page 502 504 = @device_offline;
+    }}
+    location @device_offline_page {{
+        default_type text/html;
+        charset utf-8;
+        add_header Cache-Control "no-store" always;
+        add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 503 '{OFFLINE_PAGE}';
     }}
     location @device_offline {{
         add_header Cache-Control "no-store" always;

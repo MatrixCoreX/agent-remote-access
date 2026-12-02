@@ -15,7 +15,7 @@ sudo python3 setup.py --domain remote.example.com --ssh-host relay.example.com \
   --device-key device.pub --email admin@example.com
 ```
 
-4. Enter the returned connection details in **Remote Access**, save the profile, and turn it on. The public address shows an offline page whenever the device is disconnected. A connected device still requires its normal login.
+4. Enter the returned connection details in **Remote Access**, save the profile, and turn it on. When the tunnel is unavailable, the public home page explains how to enable Remote Access and reload, with HTTP 503 so monitoring can still detect the outage. A connected device still requires its normal login.
 
 Use `--ssh-only` with an existing TLS terminator. Proxy the HTTPS domain to `http://127.0.0.1:18078` on the relay, overwrite `X-Forwarded-Proto` with `https`, and replace client-supplied forwarding headers with trusted values. Keep the upstream on the relay’s loopback interface. The console requires its web proxy to be enabled on `127.0.0.1` with forwarded HTTPS detection.
 
@@ -24,3 +24,5 @@ Rerun setup with the same connection parameters to replace the authorized device
 ## 自建部署
 
 在设备的 **首页 → 远程访问** 生成设备公钥。把公钥保存到服务器的 `device.pub`，将域名解析到这台服务器，再按上面的命令安装。把最后输出的访问地址、服务器地址、端口、账号和服务器公钥填写回设备，保存并开启。用远程地址访问时，仍用设备原有账号登录。
+
+远程访问关闭或设备离线时，打开远程地址会显示开启步骤和刷新入口。
