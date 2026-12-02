@@ -160,7 +160,10 @@ def publish_nginx(text):
 def setup(args, key):
     if os.geteuid() != 0:
         raise RuntimeError('Run with sudo on the relay server')
-    for executable in ('sshd', 'ssh-keygen', 'nginx', 'certbot', 'openssl', 'systemctl'):
+    executables = ['sshd', 'ssh-keygen', 'openssl', 'systemctl']
+    if not args.ssh_only:
+        executables.extend(('nginx', 'certbot'))
+    for executable in executables:
         if not shutil.which(executable):
             raise RuntimeError(f'Install {executable} before running setup')
     settings = dict(domain=args.domain, host=args.ssh_host, ssh_port=args.ssh_port, forward_port=args.forward_port)
